@@ -1,8 +1,10 @@
 import asyncio
 import json
+import os
 import sys
 
 import websockets
+from websockets.exceptions import ConnectionClosed
 
 
 async def main(room: str, username: str):
@@ -10,12 +12,19 @@ async def main(room: str, username: str):
     async with websockets.connect(uri) as ws:
 
         async def receive():
-            async for raw in ws:
-                data = json.loads(raw)
-                if data["type"] == "system":
-                    print(f"* {data['text']}")
-                else:
-                    print(f"{data['user']}: {data['text']}")
+            try:
+                async for raw in ws:
+                    data = json.loads(raw)
+                    if data["type"] == "system":
+                        print(f"* {data['text']}")
+                    elif data["type"] == "error":
+                        print(f"! {data['text']}")
+                    else:
+                        print(f"{data['user']}: {data['text']}")
+            except ConnectionClosed:
+                pass
+            print("Disconnected.")
+            os._exit(0)  
 
         asyncio.create_task(receive())
 
