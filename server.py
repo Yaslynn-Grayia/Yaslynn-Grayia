@@ -29,6 +29,28 @@ async def publish_message(room: str, message: dict):
         CHANNEL, json.dumps(message)
     )
     
+async def subscribe_messages():
+    """listen for messages from other servers and broadcast them locally"""
+    
+    pubsub = redis_client.pubsub()
+    await pubsub.subscribe(CHANNEL)
+    
+    print("Subscribed to channel", CHANNEL)
+    
+    try:
+        async for event in pubsub.listen():
+            if event["type"] == "message":
+                continue
+            
+            message = json.loads(event["data"])
+            room = message.pop("room")
+            
+            #broadcast the message to local clients
+            await broadcast_local(room, message)
+            
+    finally:
+        await pubsub.aclose()
+        
 
 
 @app.websocket("/ws/{room}/{username}")
