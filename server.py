@@ -1,9 +1,17 @@
 import json
+import asyncio
+from contextlib import asynccontextmanager
+
+import redis.asyncio as redis
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-app = FastAPI()
+#shared redis client for all connections
+redis_client = None
 
+#local connections for this server instance
 rooms: dict[str, dict[str, WebSocket]] = {}
+
+CHANNEL = "chat:messages"
 
 
 async def broadcast_local(room: str, message: dict):
