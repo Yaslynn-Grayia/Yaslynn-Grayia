@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI):
         raise e
     
     #start the subscription task
-    subscribe_task = asyncio.create_task(redis_subscriber())
+    subscribe_task = asyncio.create_task(subscribe_messages())
     yield
     
     #cleanup
