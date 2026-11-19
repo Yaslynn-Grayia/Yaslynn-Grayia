@@ -51,7 +51,38 @@ async def subscribe_messages():
     finally:
         await pubsub.aclose()
         
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global redis_client
 
+    #connect to redis
+    redis_client = redis.Redis(
+        host="localhost", port=6379, decode_responses=True
+        )
+    
+    #verify the connection
+    try:
+        await redis_client.ping()
+    except Exception as e:
+        print("Failed to connect to Redis:", e)
+        raise e
+    
+    #start the subscription task
+    subscribe_task = asyncio.create_task(redis_subscriber())
+    
+    yeild
+    
+    #cleanup
+    subscribe_task.cancel()
+    
+    try:
+        await subscribe_task
+    except asyncio.CancelledError:
+        pass
+    
+    await redis_client.aclose()
+    
+app = FastAPI(lifespan=lifespan)
 
 @app.websocket("/ws/{room}/{username}")
 async def chat(ws: WebSocket, room: str, username: str):
