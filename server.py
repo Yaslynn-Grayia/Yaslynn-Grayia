@@ -13,7 +13,6 @@ rooms: dict[str, dict[str, WebSocket]] = {}
 
 CHANNEL = "chat:messages"
 
-
 async def broadcast_local(room: str, message: dict):
     """Send a message to everyone in this room on this server."""
     for name, ws in list(rooms.get(room, {}).items()):
@@ -21,6 +20,15 @@ async def broadcast_local(room: str, message: dict):
             await ws.send_text(json.dumps(message))
         except Exception:
             rooms[room].pop(name, None)
+            
+async def publish_message(room: str, message: dict):
+    """Publish a message so every server get it"""
+    message["room"] = room
+    
+    await redis_client.publish(
+        CHANNEL, json.dumps(message)
+    )
+    
 
 
 @app.websocket("/ws/{room}/{username}")
