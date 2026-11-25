@@ -46,7 +46,7 @@ async def subscribe_messages():
             room = message.pop("room")
             
             #check
-            print("recied message for room", room, ":", message)
+            print("redis received", message)
             
             #broadcast the message to local clients
             await broadcast_local(room, message)
