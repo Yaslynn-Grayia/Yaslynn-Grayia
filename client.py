@@ -8,7 +8,10 @@ from websockets.exceptions import ConnectionClosed
 
 
 async def main(room: str, username: str):
-    uri = f"ws://localhost:8000/ws/{room}/{username}"
+    uri = f"ws://{host}:{port}/ws/{room}/{username}"
+    
+    print(f"Connecting to {uri}...")
+    
     async with websockets.connect(uri) as ws:
 
         async def receive():
