@@ -13,6 +13,7 @@ rooms: dict[str, dict[str, WebSocket]] = {}
 
 CHANNEL = "chat:messages"
 
+
 async def broadcast_local(room: str, message: dict):
     """Send a message to everyone in this room on this server."""
     for name, ws in list(rooms.get(room, {}).items()):
