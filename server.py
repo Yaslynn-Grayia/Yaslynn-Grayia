@@ -19,7 +19,7 @@ from auth import register_user, authenticate_user, create_token, verify_token
 #shared redis client for all connections
 
 log = logging.getLogger("chat")
-logging.basicConfig(level=logging.INFO, format=%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 #=====================================================================================
 # CONFIG
@@ -57,14 +57,14 @@ listener_task: asyncio.Task | None = None
 #====================================================================================
 async def broadcast_local(room: str, message: dict):
     """Send a message to everyone in this room on this server."""
-    data = json.dumps(messages)
+    data = json.dumps(message)
     sockets = list(rooms.get(room, {}).values())
     if not sockets:
         return
 
    async def send(ws: WebSocket):
-      with contextlib.suppress(Exception): # a dead socket cleans itself up in its own task
-        await asyncio.wait_for(ws.send_text(data), SEND_TIMEOUT)
+       with contextlib.suppress(Exception): # a dead socket cleans itself up in its own task
+           await asyncio.wait_for(ws.send_text(data), SEND_TIMEOUT)
 
    await asyncio.gather(*(send(ws) for ws in sockets))
 
@@ -227,7 +227,7 @@ def slugify(name: str) -> str:
 
 @app.get("/")
 async def index():
-    return FileResponse(Path__file__).parent / "index.html)
+    return FileResponse(Path(__file__).parent / "index.html)
 
 @app.post("/api/rooms", status_code=201)
 async def create_room(body: RoomCreate, user: str = Depends(require_user)):
