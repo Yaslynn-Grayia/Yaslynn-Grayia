@@ -39,11 +39,14 @@ async def subscribe_messages():
     
     try:
         async for event in pubsub.listen():
-            if event["type"] == "message":
+            if event["type"] != "message":
                 continue
             
             message = json.loads(event["data"])
             room = message.pop("room")
+            
+            #check
+            print("recied message for room", room, ":", message)
             
             #broadcast the message to local clients
             await broadcast_local(room, message)
@@ -96,18 +99,24 @@ async def chat(ws: WebSocket, room: str, username: str):
         return
 
     rooms.setdefault(room, {})[username] = ws
+    
+    #join room notification
+    await publish_message(room, {"type": "system", "text": f"{username} joined"})
+    
     await broadcast_local(room, {"type": "system", "text": f"{username} joined"})
     try:
         while True:
             text = (await ws.receive_text()).strip()
             if not text: 
                 continue
-            await broadcast_local(room, {
+            
+            #check
+            await publish_message(room, {
                 "type": "message",
-                "room": room,
                 "user": username,
                 "text": text,
             })
+            
     except WebSocketDisconnect:
         rooms[room].pop(username, None)
         if not rooms[room]:  
