@@ -7,7 +7,7 @@ import websockets
 from websockets.exceptions import ConnectionClosed
 
 
-async def main(room: str, username: str):
+async def main(room: str, username: str, host: str, port: int):
     uri = f"ws://{host}:{port}/ws/{room}/{username}"
     
     print(f"Connecting to {uri}...")
@@ -40,7 +40,10 @@ async def main(room: str, username: str):
 if __name__ == "__main__":
     room = sys.argv[1]
     username = sys.argv[2]
+    host = sys.argv[3]
+    port = int(sys.argv[4])
+    
     try:
-        asyncio.run(main(room, username))
+        asyncio.run(main(room, username, host, port))
     except KeyboardInterrupt:
         pass
