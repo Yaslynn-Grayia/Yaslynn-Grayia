@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import redis.asyncio as redis
+from redis.exceptions import RedisError
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -19,7 +20,7 @@ from auth import register_user, authenticate_user, create_token, verify_token
 #shared redis client for all connections
 
 log = logging.getLogger("chat")
-logging.basicConfig(level=logging.INFO, format=%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 #=====================================================================================
 # CONFIG
@@ -31,7 +32,7 @@ SERVER_ID = os.getenv("SERVER_ID") or uuid.uuid4().hex[ :6]
 HISTORY_LIMIT = 50   # messages replayed to someone who joins 
 MAX_MESSAGE_LEN = 2000
 SEND_TIMEOUT = 5.0   # seconds before a slow client is skipped 
-ROOM_RE = re.compile(r"^[a-z0-9][a-z)-9-]{0,39}$") # room codes are slugs, e.g. "general"
+ROOM_RE = re.compile(r"^[a-z0-9][a-z0)-9-]{0,39}$") # room codes are slugs, e.g. "general"
 
 CHANNEL = "chat:messages"
 
@@ -43,7 +44,7 @@ def history_key(room): return f"chat:history:{room}"  # LIST recent messages, ne
 
 # Shared redis client for all connections
 # (host/port now come from REDIS_URL so Docker can point both servers at one Redis)
-redis_client = redis.from_url(REDIS_URL, decode_response=True)
+redis_client = redis.from_url(REDIS_URL, decode_responses=True)
 
 # Sockets connected to THIS server only: room -> username
 rooms: dict[str, dict[str, WebSocket]] = {}
@@ -57,16 +58,16 @@ listener_task: asyncio.Task | None = None
 #====================================================================================
 async def broadcast_local(room: str, message: dict):
     """Send a message to everyone in this room on this server."""
-    data = json.dumps(messages)
+    data = json.dumps(message)
     sockets = list(rooms.get(room, {}).values())
     if not sockets:
         return
 
-   async def send(ws: WebSocket):
-      with contextlib.suppress(Exception): # a dead socket cleans itself up in its own task
-        await asyncio.wait_for(ws.send_text(data), SEND_TIMEOUT)
+    async def send(ws: WebSocket):
+        with contextlib.suppress(Exception):  # a dead socket cleans itself up in its own task
+            await asyncio.wait_for(ws.send_text(data), SEND_TIMEOUT)
 
-   await asyncio.gather(*(send(ws) for ws in sockets))
+    await asyncio.gather(*(send(ws) for ws in sockets))
 
 def build_event(type_: str, room: str, user: str, text: str, **extra) -> dict:
     """Your message shape (type/room/user/text) plus id, ts and the server it came from."""
@@ -76,11 +77,12 @@ def build_event(type_: str, room: str, user: str, text: str, **extra) -> dict:
 async def publish(room: str, message: dict):
     """Publish to Redis. EVERY server, this one included, receives it from the listener
     below and calls broadcast_local, so local and remote clients take the same path."""
-    if message["type"] == "message": #  keep chat messages (not join/leave notices) as history
-        pipe.lpush(history_key(room), json.dumps(message))
-        pipe.ltrim(history_key(room), 0, HISTORY_LIMIT - 1)
-    pipe.publish(CHANNEL, json.dumps({"room": room, "message": message}))
-    await pipe.execute()
+    async with redis_client.pipeline(transaction=False) as pipe:
+        if message["type"] == "message":  # keep chat messages (not join/leave notices) as history
+            pipe.lpush(history_key(room), json.dumps(message))
+            pipe.ltrim(history_key(room), 0, HISTORY_LIMIT - 1)
+        pipe.publish(CHANNEL, json.dumps({"room": room, "message": message}))
+        await pipe.execute()
 
 async def listen_for_messages():
     """Runs for the life of the server: Redis -> broadcast_local -> local sockets."""
@@ -95,7 +97,7 @@ async def listen_for_messages():
             except (ValueError, KeyError, TypeError):
                 log.warning("Ignoring malformed Pub/Sub payload")
                 continue
-            await broadcats_local(room, message)
+            await broadcast_local(room, message)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -227,7 +229,7 @@ def slugify(name: str) -> str:
 
 @app.get("/")
 async def index():
-    return FileResponse(Path__file__).parent / "index.html)
+    return FileResponse(Path(__file__).parent / "index.html")
 
 @app.post("/api/rooms", status_code=201)
 async def create_room(body: RoomCreate, user: str = Depends(require_user)):
@@ -283,6 +285,8 @@ async def chat(ws: WebSocket, room: str, username: str):
         await ws.close(code=1008, reason="Invalid room code")
         return
 
+    await ensure_room(room)
+
     conn_id = f"{SERVER_ID}:{uuid.uuid4().hex[:8]}"
     if not await redis_client.hsetnx(members_key(room), username, conn_id):
         await ws.send_text(json.dumps({
@@ -295,58 +299,56 @@ async def chat(ws: WebSocket, room: str, username: str):
     rooms.setdefault(room, {})[username] = ws
     try:
         await ws.send_json({
-                "type": "init", "room": room, 
-                "name": await redis_client.hget(room_key(room), "name"),
-                "server": SERVER_ID,
-                "history": await get_history(room)
-                "members": await get_members(room),
-            })
-        
-             await publish(room, build_event("system", room, f"{username} joined",
-                                             members=await get_members(room)))
-             while True:
-                raw = (await ws.receive_text()).strip()
-                if not raw: 
-                    continue
-
+            "type": "init", "room": room,
+            "name": await redis_client.hget(room_key(room), "name"),
+            "server": SERVER_ID,
+            "history": await get_history(room),
+            "members": await get_members(room),
+        })
+        await publish(room, build_event("system", room, username, f"{username} joined",
+                                        members=await get_members(room)))
+        while True:
+            raw = (await ws.receive_text()).strip()
+            if not raw:
+                continue
 
             try:
                 data = json.loads(raw)
-             except ValueError:
-                 data = None:
-             if isinstance(data, dict):
-                 kind = data.get("type")
-                 if kind == "ping":
-                     await ws.send-json({"type": "pong"})
-                     continue
+            except ValueError:
+                data = None
+
+            if isinstance(data, dict):
+                kind = data.get("type")
+                if kind == "ping":
+                    await ws.send_json({"type": "pong"})
+                    continue
                 if kind != "message":
                     continue
-
-            if data.get("room", room) != room or data.get("user", username) != username:
-                await ws.send_json({"type": "error",
-                                    "text": "room/user do not match this connection"})
-                continue
+                if data.get("room", room) != room or data.get("user", username) != username:
+                    await ws.send_json({"type": "error",
+                                        "text": "room/user do not match this connection"})
+                    continue
                 text = str(data.get("text", "")).strip()
             else:
                 text = raw
+
             text = text[:MAX_MESSAGE_LEN]
             if not text:
                 continue
 
             try:
-
                 await publish(room, build_event("message", room, username, text))
             except RedisError:
-                await ws.send_json({"type": "error", "text": "Message not delievered, please retry"})
+                await ws.send_json({"type": "error", "text": "Message not delivered, please retry"})
     except WebSocketDisconnect:
         pass
     finally:
-        
         rooms.get(room, {}).pop(username, None)
-        if room in rooms and not rooms[room]:  
+        if room in rooms and not rooms[room]:
             del rooms[room]
         with contextlib.suppress(Exception):
             if await redis_client.hget(members_key(room), username) == conn_id:
-                awair redis_client.hdel(members_key(room), username)
-        await publish(room, build_event("system", room username, f"{username} left"
-                                        members=await get_members(room)))
+                await redis_client.hdel(members_key(room), username)
+        with contextlib.suppress(Exception):
+            await publish(room, build_event("system", room, username, f"{username} left",
+                                            members=await get_members(room)))
