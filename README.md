@@ -67,17 +67,31 @@ Each chat message is JSON with four fields: `type` (`"message"`), `room`, `user`
    ```
    pip install -r requirements.txt
    ```
-3. Start the server:
+3. Start Redis (on macOS, install it with `brew install redis` if needed):
+   ```bash
+   brew services start redis
+   redis-cli ping
    ```
+4. Generate a secret key:
+   ```bash
+   export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+   ```
+   All server instances must use the same secret key. Do not commit the key.
+5. Start the server:
+   ```bash
    uvicorn server:app
    ```
-   To run a second server on another port: `uvicorn server:app --port 8001`
+
+### Authentication
+
+- Open `http://127.0.0.1:8000/docs` and use `POST /register` to create an account with a username and password.
+- `POST /login` verifies credentials and returns a JWT that expires after 60 minutes.
+- Passwords are hashed using Argon2 and stored in Redis. Duplicate usernames are rejected.
+- WebSocket connections require a valid bearer token matching the username.
 
 ### Test client
 
-### Test client
-
-`client.py` is a terminal client for trying the server without a browser. Open a separate terminal for each user (with the virtual environment activated) and run one command in each, using any room name and any username. You can connect as many users as you like:
+`client.py` is a terminal client for trying the server without a browser. Open a separate terminal for each user (with the virtual environment activated) and run one command in each, using any room name and a registered username. You can connect as many users as you like:
 
 ```
 python client.py general grace
@@ -86,9 +100,11 @@ python client.py general trayia
 python client.py general yasemin
 ```
 
+Enter your account password when prompted. The client logs in and automatically sends the authentication token when connecting to the chat.
+
 The first argument is the room name and the second is the username. Users with the same room name can see each other's messages, and users in different rooms cannot. Usernames must be unique within a room. Type a message and press Enter to send it. Press Ctrl+C to quit.
 
 ### Current limitations
 
 - The username check and room membership only cover users connected to the same server. Sharing them across servers requires the Redis integration.
-- Usernames are taken from the URL with no password. Login is handled separately.
+- The terminal client currently connects to port 8000. Cross-server messaging and authentication integration still need testing.
