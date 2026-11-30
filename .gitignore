@@ -1,4 +1,6 @@
+.venv/
 venv/
-__pyscache__/
+__pycache__/
 *.pyc
 .env
+dump.rdb
