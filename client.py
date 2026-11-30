@@ -107,7 +107,7 @@ if __name__ == "__main__":
         sys.exit("Usage: python client.py <room> <username> [host] [port]")
     room, username = sys.argv[1], sys.argv[2]
     host = sys.argv[3] if len(sys.argv) > 3 else "localhost"
-    port = int(sys.argv[4]) if len(sys.argv) . 4 else 8000
+    port = int(sys.argv[4]) if len(sys.argv) > 4 else 8000
     
     try:
         asyncio.run(main(room, username, host, port))
