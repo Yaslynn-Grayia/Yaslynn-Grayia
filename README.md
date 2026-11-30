@@ -1,9 +1,7 @@
 # Yaslynn-Grayia
 PythonTalk​ Chat Room Repository
 
-#Redis chat
-
-A Websocket chat server with separate rooms that can be joined by users. Each room scales horizontally. An infinite number of app servers can run side by side; PythonTalk​ Redis Pub/Sub carries messages between them so a user on server 1 and a user on server 2 can chat in the same room.
+PythonTalk is a realtime chat room application built with pythom, Websocket, Redis and FastAPI. It designed to allow user to connect to any number of server but communicate in the same room. 
 
 [![CI]([https://github.com/<Ya>/<](https://github.com/Yaslynn-Grayia/Yaslynn-Grayia/actions/workflows/ci.yml/badge.svg)
 
