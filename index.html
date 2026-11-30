@@ -1,24 +1,21 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta chartset="utf-8">
+<meta chartset.="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat</title>
 <style>
-  :root { --bg:#fff, --fg:#1c1c1e; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --panel:#f6f7f9; }
+  :root { --bg:#fff; --fg:#1c1c1e; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --panel:#f6f7f9; --danger: #b42318; }
   @media (prefers-color-scheme: dark){
-    :root { --bg:#16181d; --fg:#e8e9ec; --muted:#9097a3; --line:#2a2e36; --accent:5b8def; --panel:#1e2128; }
+    :root { --bg:#16181d; --fg:#e8e9ec; --muted:#9097a3; --line:#2a2e36; --accent:#5b8def; --panel:#1e2128; --danger: #f97066; }
   }
   * {box-sizing: border-box; }
-  body {margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--fg); height:100vh; display:flex; }
-  aside { width:280px; border-right:1px solid var(--line); background:var(--panel); padding:16px; display:flex; flex-direction:column; gap:10px; overflow: auto; }
-  main { flex:1; display:flex; flex-direction:column; min-width:0; }
-  input, button { font:inherit; padding:8px 10px; border-radius:8px; border:1-x solid var(--line); background:var(--bg); color:var(--fg); }
+  [hidden] {display: none !important; }
+  body {margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--fg); height:100vh; }
+  input, button { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
   button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
   button.ghost { background:transparent; color:var(--fg); border-color:var(--line); }
-  .row { display:flex; gap:6px; } .row input { flex:1; min-width:0; }
-  .room { padding:8px 10px; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; }
-  .room:hoover, .room.active { background:var(--line); }
+  button:disabled, input:diabled { opacity:.55; cursor:not-allowed; }
   .muted { color:var(--muted); font-size:12px; }
  
 /* login */
@@ -29,16 +26,16 @@
 
 /* chat */ 
 #app { height:100%; display:flex; }
-aside { width:280px; border-right:1px; solid var(--line); background:var(--panel); padding:16px; display:flex; flex-direction:column; gap:10px; overflow:auto; }
+aside { width:280px; border-right:1px solid var(--line); background:var(--panel); padding:16px; display:flex; flex-direction:column; gap:10px; overflow:auto; }
 main { flex:1; display:flex; flex-direction:column; min-width:0; }
  .row { display:flex; gap:6px; align-items:center; } .row input { flex:1; min-width:0; }
- .room { padding:8px 10px; border-radius:8px; cursor:pointer; display:flex; justify-content: space-between; gap:8px; }
+ .room { padding:8px 10px; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
  .room:hover, .room.active { background:var(--line); }  
 header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; }
   #log { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:6px; }
-  .msg .who { font-weight:600; } .msg .srv {color:var(--muted); font-size:11px; margin-left:6px; }
+  .msg .who { font-weight:600; } .msg .meta {color:var(--muted); font-size:11px; margin-left:6px; }
   .sys { color:var(--muted); font-style:italic; font-size:13px; }
-  .error { color:var(--danger); font-size:13px; }
+  .err { color:var(--danger); font-size:13px; }
   #chatForm { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); } #chatForm input { flex:1; }
   @media (max-width:700px){ body{flex-direction:column} aside{width:100%;max-height:45vh} }
 </style>
@@ -46,18 +43,18 @@ header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; j
 <body>
 
 <!-- ============ LOGIN / REGISTER ============== -->
-<section id="auth" hidden>]
-  <form id-"authForm">
+<section id="auth" hidden>
+  <form id="authForm">
     <h1>Chat</h1>
-    <input id="authUser" placeholder="Username" autocomplete"username" maxlength="24" aria-label="Username">
-    <input id="authPass" type="password" placeholder="Password" autocomplete="current password" aria-label="Password">
+    <input id="authUser" placeholder="Username" autocomplete="username" maxlength="24" aria-label="Username">
+    <input id="authPass" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
     <div id="authError" role="alert"></div>
     <button type="submit" id="loginBtn">Log in</button>
     <button type="button" id="registerBtn" class="ghost">Create account</button>
   </form>
 </section>
 
-<!-- =========== CHAT ================ -- >
+<!-- =========== CHAT ================ -->
 
 <div id="app" hidden>
   <aside>
@@ -82,7 +79,7 @@ header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; j
  </div>
 
 <script>
-const $b= id => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 // Login state lives in sessionStorage: it is cleared when the tab closes.
 let token = sessionStorage.getItem("chat_token") || "";
@@ -91,9 +88,9 @@ let ws = null, current = null, retry = 0, lastError = "";
 
 /* ---------------------------------------------------------------- views */
 function setView() {
-  constant authed = !!token;
+  const authed = !!token;
   $("auth").hidden = authed;
-  $(:app").hidden = !authed;
+  $("app").hidden = !authed;
   if (authed) { $("who").textContext = me; loadRooms(); } else { $("authUser").focus(); }
   
 }
@@ -102,7 +99,7 @@ function setView() {
  function logout(msg = "") {
    closeSocket():
    token = ""; me = ""; current = null;
-   sessionStorage.removeItem("chat_token");; sessionStorage.removeItem("chat_user");
+   sessionStorage.removeItem("chat_token"); sessionStorage.removeItem("chat_user");
    $("log").replaceChildren();
    $("title").textContent = "Pick or create a room"; $("sub").textContent = ""; $("members").textContent = "";
    $("rooms").replaceChildren();
@@ -111,7 +108,7 @@ function setView() {
  }
 /* ---------------------------------------------------------------- api */
 async function api(path, opts = {}) {
-  const headers = { "Content-Type": "application/json"};
+  const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = "Bearer " + token;
   return fetch(path, { ...opts, headers });
 }
@@ -127,12 +124,12 @@ async function detail(res){
 
 /* ---------------------------------------------------------- login/register */
 async function submitAuth(kind) {
-  const username = $("authUser").value.trim(), password = $ ("authPass").value;
+  const username = $("authUser").value.trim(), password = $("authPass").value;
   if (!username || !password) return authError("Enter a username and password.");
   authError("");
   try {
     const body = JSON.stringify({ username, password });
-    if (kind === "register" {
+    if (kind === "register") {
       const r = await api("/register", { method: "POST", body });
       if (!r.ok) return authError(await detail(r));
     }
@@ -158,7 +155,7 @@ async function loadRooms() {
       d.className = "room" + (r.id === current ? " active" : "");
       d.innerHTML = "<span></span><span class='muted'></span>";
       d.children[0].textContent = r.name;
-      d.children[1].textContent = r.online + " online --- " + r.id;
+      d.children[1].textContent = r.online + " online - " + r.id;
       d.onclick = () => enter(r.id);
       return d;
     }));
@@ -181,7 +178,7 @@ $("join").onclick = () => {
 };
 
 /* ------------------------------------------------------------ chat log */
-function line(cos, nodes) {
+function line(cls, nodes) {
   const d = document.createElement("div"); d.className = cls; d.append(...nodes);
   $("log").append(d); $("log).scrollTop = 1e9;
 }
@@ -189,14 +186,14 @@ const sys = t => line("sys", [t]);
 const fail = t => line("err", [t]);
 function chat(m) {
   const who = Object.assign(document.createElement("span"), { className: "who", textContent: m.user + ": " });
-  const time = m.ts ? new Date(m.ts * 1000).tolocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " ||| " : "";
+  const time = m.ts ? new Date(m.ts * 1000).tolocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " - " : "";
   const meta = Object.assign(document.createElement("span"), { className: "meta", textContent: time + "via" + m.origin });
   line("msg", [who, m.text, meta]);
 }
 function setMembers(list) { $("members").textContent = list.length + " online: " + list.join(", "); }
 
 /* -------------------------------------------------------------websocket */
-function setMembers(list) { $("members").textContent = list.length + " online:" + list.join(", "); }
+function closeSocket() { const s = ws; ws = null; if (s) s.close(); } // events from a replaced socket are ignored
 
 function enter(roomId) {
   if (!token) return;
@@ -212,12 +209,14 @@ function connect() {
   const sock = ws = new WebSoket(url);
 
   sock.onopen = () => { retry = 0; $("text").disabled = false; $("send").disabled = false; };
+
+  sock.onmessage = e => {
     if (sock !== ws) return;
     const m = JSON.parse(e.data);
     if (m.type === "init") {
       $("log").replaceChildren();
       $("title").textContent = m.name;
-      $("sub").textContent = "code" + m.room + " \\\ connected to " + m.server;
+      $("sub").textContent = "code" + m.room + " - connected to " + m.server;
       m.history.forEach(chat); setMembers(m.members); loadRooms();
     } else if (m.type === "message") chat(m);
     else if (m.type === "system") { sys(m.text); if (m.members) setMembers(m.members); loadRooms(); }
@@ -232,7 +231,7 @@ function connect() {
      // After a network hiccup in the old connection may still be closing on the server
      if (ev.code == 1008 && take && retry < 5) {
        retry++; sys("Your name is still in use by the old connection, retrying...");
-       return setTimeout(() ==> { if (sock === ws) connect(); }, 1500);
+       return setTimeout(() => { if (sock === ws) connect(); }, 1500);
      }
      // 1008 = refused (bad/expired login, bad room code, name taken). 44xx = other refusals.
      if (ev.code === 1008 || ev.code >= 4400{
@@ -246,12 +245,12 @@ function connect() {
   };
 }
 
-$("chatForm").onsubmit = e = {
+$("chatForm").onsubmit = e => {
   e.preventDefault();
   const text = $("text").value.trim();
   if (text && ws && ws.readyState === 1) {
     // the message contract: {"type": "message", "room: "general", "user: "grace", "text": "hi"}
-    ws.send(JSON.stringify({ type: "message", room: current, user: me, text}));
+    ws.send(JSON.stringify({ type: "message", room: current, user: me, text }));
     $("text").value = "";
    }
 };
