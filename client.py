@@ -61,8 +61,10 @@ async def main(room: str, username: str, port: int):
 if __name__ == "__main__":
     room = sys.argv[1]
     username = sys.argv[2]
-    port = int(sys.argv[3]) if len(sys.argv) > 3 else 8000
+    host = sys.argv[3]
+    port = int(sys.argv[4])
+    
     try:
-        asyncio.run(main(room, username, port))
+        asyncio.run(main(room, username,  port))
     except KeyboardInterrupt:
         pass
