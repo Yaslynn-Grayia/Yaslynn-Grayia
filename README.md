@@ -64,6 +64,7 @@ Each chat message is JSON with four fields: `type` (`"message"`), `room`, `user`
 2. Install the dependencies:
    ```
    pip install -r requirements.txt
+   pip install requests "websockets>=14"
    ```
 3. Start Redis (on macOS, install it with `brew install redis` if needed):
    ```bash
@@ -75,10 +76,15 @@ Each chat message is JSON with four fields: `type` (`"message"`), `room`, `user`
    export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
    ```
    All server instances must use the same secret key. Do not commit the key.
-5. Start the server:
+5. Start the server (leave this terminal open):
    ```bash
    uvicorn server:app
    ```
+6. In a second terminal, activate the environment and run the command line client:
+ ```bash
+   source .venv/bin/activate
+   python client.py general alice localhost 8000
+```
 
 ### Authentication
 
