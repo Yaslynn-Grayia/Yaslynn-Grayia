@@ -32,7 +32,7 @@ SERVER_ID = os.getenv("SERVER_ID") or uuid.uuid4().hex[ :6]
 HISTORY_LIMIT = 50   # messages replayed to someone who joins 
 MAX_MESSAGE_LEN = 2000
 SEND_TIMEOUT = 5.0   # seconds before a slow client is skipped 
-ROOM_RE = re.compile(r"^[a-z0-9][a-z0)-9-]{0,39}$") # room codes are slugs, e.g. "general"
+ROOM_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$") # room codes are slugs, e.g. "general"
 
 CHANNEL = "chat:messages"
 
@@ -164,37 +164,11 @@ async def lifespan(_: FastAPI):
         await pubsub.aclose()
     await redis_client.aclose()
     
-
-
-    #connect to redis
-    redis_client = redis.Redis(
-        host="localhost", port=6379, decode_responses=True
-        )
     
-    #verify the connection
-    try:
-        await redis_client.ping()
-    except Exception as e:
-        print("Failed to connect to Redis:", e)
-        raise e
-    
-    #start the subscription task
-    subscribe_task = asyncio.create_task(subscribe_messages())
-    yield
-    
-    #cleanup
-    subscribe_task.cancel()
-    
-    try:
-        await subscribe_task
-    except asyncio.CancelledError:
-        pass
-    
-    await redis_client.aclose()
     
 app = FastAPI(lifespan=lifespan)
 
-app = FastAPI(lifespan=lifespan)
+
 
 #==========================================================================
 # AUTH ENDPOINTS
@@ -242,7 +216,7 @@ async def login(credentials: UserCredentials):
 # ROOM ENDPOINTS
 #=====================================================================
 async def require_user(authorization: str = Header(default="")) -> str:
-    user = verify_token(authorization.removedprefix("Bearer "))
+    user = verify_token(authorization.removeprefix("Bearer "))
     if not user:
         raise HTTPException(401, "Invalid or missing token")
     return user
@@ -272,7 +246,7 @@ async def create_room(body: RoomCreate, user: str = Depends(require_user)):
     else:
         raise HTTPException(409, "Could not allocate a room id, try again")
     now = time.time()
-    await redis_client.hset(room_key(room_id), "created at", now)
+    await redis_client.hset(room_key(room_id), "created_at", now)
     await redis_client.zadd(ROOMS_INDEX, {room_id: now})
     return {"id": room_id, "name": name}
 

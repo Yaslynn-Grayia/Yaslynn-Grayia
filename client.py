@@ -65,6 +65,6 @@ if __name__ == "__main__":
     port = int(sys.argv[4])
     
     try:
-        asyncio.run(main(room, username, host, port))
+        asyncio.run(main(room, username,  port))
     except KeyboardInterrupt:
         pass
