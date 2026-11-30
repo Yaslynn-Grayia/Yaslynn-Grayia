@@ -83,22 +83,41 @@ Clients can send that JSON(`room` and `user` are optional, but if they are inclu
    pip install -r requirements.txt
    pip install requests "websockets>=14"
    ```
-4. Start Redis (on macOS, install it with `brew install redis` if needed):
+4. Install and Start Redis (on macOS, install it with `brew install redis` if needed):
+   
+   **macOS (Homebrew):**
    ```bash
+   brew install redis
    brew services start redis
+   ```
+   **Ubuntu or Debian:**
+   ```bash
+   sudo apt install redis-server
+   sudo systemctl start redis-server
+   ```
+   **Any system with Docker:**
+   ```bash
+   docker run -d --name chat-redis -p 6379:6379 redis:7-alpine
+   ```
+   **Windows:** use the Docker command above, or install WSL and follow the Ubuntu steps.
+   Then check that it's running. You should see `PONG`:
+
+   ```bash
    redis-cli ping
    ```
-5. Generate a secret key:
+   With the Docker option, `redis-cli` may not be installed on your machine. Run `docker exec chat-redis redis-cli ping` instead.
+   
+6. Generate a secret key:
    ```bash
    export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
    ```
    All server instances must use the same secret key. Do not commit the key.
 
-6. Start the server (leave this terminal open):
+7. Start the server (leave this terminal open):
    ```bash
    uvicorn server:app
    ```
-7. Open <http://localhost:8000> in a browser to use the webpage, or in a second terminal run the terminal client:
+8. Open <http://localhost:8000> in a browser to use the webpage, or in a second terminal run the terminal client:
  ```bash
    source .venv/bin/activate
    python client.py general alice localhost 8000
