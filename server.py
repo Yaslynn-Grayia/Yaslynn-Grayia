@@ -150,6 +150,7 @@ async def ensure_room(room: str):
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global pubsub, listener_task
+    redis_client = redis.from_url(REDIS_URL, decode_responses=True)
     await redis_client.ping()
     pubsub = redis_client.pubsub()
     await pubsub.subscribe(CHANNEL)
