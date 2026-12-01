@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 import sys
 from getpass import getpass
 from urllib.parse import quote
@@ -29,24 +30,26 @@ def show(data: dict):
 
 async def get_token(base: str, username: str, password: str):
     """Log in; if that fails, offer to create the account. Returns a token or None."""
+
     def post(path):
         return requests.post(f"http://{base}{path}", timeout=10,
-                             json={"username": username, "password": password,})
-        login = await asyncio.to_thread(post, "/login")
-        if login.status_code == 200:
-            return login.json()["token"]
+                             json={"username": username, "password": password})
 
-        answer = input("Login failed. Create an account with this username and password? [y/N] ")
-        if answer.strip().lower() != "y":
-            return None
-        reg = await asyncio.to_thread(post, "/register")
-        if reg.status_code != 200:
-            detail = reg.json().get("detail", "registration failed") if reg.headers.get(
-                "content-type", "").startswith("application/json") else "registration failed"
-            print(detail)
-            return None
-        login = await asyncio.to_thread(post, "/login")
-        return login.json()["token"] if login.status_code == 200 else None
+    login = await asyncio.to_thread(post, "/login")
+    if login.status_code == 200:
+        return login.json()["token"]
+    answer = input("Login failed. Create an account with this username and password? [y/N] ")
+    if answer.strip().lower() != "y":
+        return None
+    reg = await asyncio.to_thread(post, "/register")
+    if reg.status_code != 200:
+        detail = (reg.json().get("detail", "registration failed")
+                  if reg.headers.get("content-type", "").startswith("application/json")
+                  else "registration failed")
+        print(detail)
+        return None
+    login = await asyncio.to_thread(post, "/login")
+    return login.json()["token"] if login.status_code == 200 else None
 
 
 async def main(room: str, username: str, host: str, port: int):
@@ -61,7 +64,7 @@ async def main(room: str, username: str, host: str, port: int):
         token = await get_token(base, username, password)
     except requests.RequestException as e:
         print(f"Could not reach the server at {base}: {e}")
-        retrun
+        return
     if not token:
         return
         
