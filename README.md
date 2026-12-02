@@ -1,35 +1,26 @@
 # Yaslynn-Grayia
 PythonTalk​ Chat Room Repository
 
-PythonTalk is a realtime chat room application built with python, Websocket, Redis and FastAPI. It designed to allow user to connect to any number of server but communicate in the same room. 
+PythonTalk is a realtime chat room application built with python, Websocket, Redis and FastAPI. It is designed to allow users to connect to any number of servers but communicate in the same room. Websocket is used to maintain user and the user connection to the server established by FastAPI. Redis is used on the backend to manage the communication services between servers and create a central management system for message handling. 
 
-[![CI]([https://github.com/<Ya>/<](https://github.com/Yaslynn-Grayia/Yaslynn-Grayia/actions/workflows/ci.yml/badge.svg)
+###Technologies
 
-## Architecture
+- Python/HTML
+- FastAPI
+- WebSocket
+- Redis
 
-```mermaid
-flowchart LR
-A[Browser A] <-- WebSocket --> S1[App Server 1]
-B[Browser B] <-- WebSocket --> S2[App Server 2]
-S1 <-- Pub/Sub + state --> R[(Redis)]
-S2 <-- Pub/Sub + state --> R
-```
+  ####Python/HTML
+     Python is the main language used due to it having a lot of support for Redis and WebSocket and giving us access to FastAPI. HTML was used to give a basic layout function to the application for ease of use by the user.
+  ####FastAPI
+     A backend web framework used for handling the client server connection.
+  ####WebSocket
+     The application the facilitate the real time communication and provided the TCP protocol necessary for the transmitting of message
+  ####Redis
+     Used to manage data for servers to access, using the pub/sub messaging and pipelining implementation
 
--Every event (message, join, leave) is published to a per-room Redis channel.
--A server subscribes to a room's channel when its first local user joins and subscribes when the last one leaves.
--Room metadata, presence, and the last 50 messages per room live in Redis, so any server can answer any request.
-
-|Redis key | Type | Purpose | 
-| ---| ---| ---|
-| `chat:rooms` | ZSET | Room index (score = creation time) |
-| `chat:room:<id>` | HASH | Room metadata |
-| `chat:members:<id>` | HASH | 'username ->conn_id (who is online, on any server) |
-| `chat:history:<id>` | LIST | Recent messages, newest first |
-| `chat:messages` | channel | Pub/Sub channel carryin events for every room |
-| `user:<username>' | string | Argon2 password hash (written by `auth.py`) |
 
 ## Quick start (Docker)
-
 ```bash
 export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 docker compose up --build
