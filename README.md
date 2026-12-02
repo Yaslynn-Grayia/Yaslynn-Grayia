@@ -1,4 +1,4 @@
-# Yaslynn-Grayia
+## Yaslynn-Grayia
 PythonTalk​ Chat Room Repository
 
 PythonTalk is a realtime chat room application built with python, Websocket, Redis and FastAPI. It is designed to allow users to connect to any number of servers but communicate in the same room. Websocket is used to maintain user and the user connection to the server established by FastAPI. Redis is used on the backend to manage the communication services between servers and create a central management system for message handling. 
